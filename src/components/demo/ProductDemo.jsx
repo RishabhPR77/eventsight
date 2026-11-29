@@ -129,9 +129,9 @@ function Scene({ id, pressed }) {
           </div>
           <Panel className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-marigold-soft font-display text-sm font-bold text-warn">NB</span>
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-marigold-soft font-display text-sm font-bold text-warn">FB</span>
               <div>
-                <div className="text-sm font-semibold">Nimbu Beverages</div>
+                <div className="text-sm font-semibold">Fizzora Beverages</div>
                 <div className="text-xs text-ink-faint">Indore Food Festival · offered ₹45,000</div>
               </div>
             </div>
@@ -147,12 +147,12 @@ function Scene({ id, pressed }) {
         </div>
       );
     case "orgAgreed":
-      return <AgreedScene title="Deal agreed!" amount="₹45,000" note="Nimbu Beverages is sponsoring Indore Food Festival. Other sponsors no longer see it." />;
+      return <AgreedScene title="Deal agreed!" amount="₹45,000" note="Fizzora Beverages is sponsoring Indore Food Festival. Other sponsors no longer see it." />;
     case "orgConfirm":
       return (
         <Panel>
           <div className="flex items-center justify-between gap-2">
-            <div className="text-sm font-semibold">Nimbu Beverages</div>
+            <div className="text-sm font-semibold">Fizzora Beverages</div>
             <Badge tone="good">Accepted · ₹45,000</Badge>
           </div>
           <p className="mt-2 text-xs text-ink-soft sm:text-sm">The event is over. Did this sponsorship happen?</p>

@@ -64,7 +64,7 @@ function BrandStep({ brand, setBrand, categories, onDone }) {
   return (
     <Card className="max-w-xl p-5 sm:p-6">
       <form onSubmit={handleSubmit} className="space-y-4">
-        <Input label="Company name" value={brand.company_name} onChange={(e) => setBrand({ ...brand, company_name: e.target.value })} placeholder="Nimbu Beverages" required />
+        <Input label="Company name" value={brand.company_name} onChange={(e) => setBrand({ ...brand, company_name: e.target.value })} placeholder="Fizzora Beverages" required />
         <Select label="Industry" value={brand.industry} onChange={(e) => setBrand({ ...brand, industry: e.target.value })}>
           {categories.map((item) => <option key={item} value={item}>{titleCase(item)}</option>)}
         </Select>

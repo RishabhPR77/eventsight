@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, Bell, CalendarDays, Check, Gauge, Handshake, MessagesSquare, Store } from "lucide-react";
+import MpStory from "@/components/demo/MpStory";
 import MarketingLayout from "@/components/layout/MarketingLayout";
 import { cn } from "@/lib/utils";
 
@@ -81,6 +82,10 @@ export default function LandingPage() {
           <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-ink-soft">
             SponsorWise helps organizers and brands find each other, see how a deal could perform, and agree on terms in one place.
           </p>
+        </div>
+
+        <div className="mt-10 sm:mt-12">
+          <MpStory />
         </div>
 
         <h2 id="choose" className="mb-5 mt-12 scroll-mt-24 text-center text-lg font-semibold text-ink-soft sm:mt-14">Which one are you?</h2>

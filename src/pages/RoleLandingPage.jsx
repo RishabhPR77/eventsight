@@ -103,9 +103,9 @@ function OrganizerPreview() {
         </span>
       </div>
       <div className="mt-5 flex items-center gap-3">
-        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-marigold-soft font-display font-bold text-warn">NB</span>
+        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-marigold-soft font-display font-bold text-warn">FB</span>
         <div className="min-w-0">
-          <h3 className="truncate text-lg font-semibold">Nimbu Beverages</h3>
+          <h3 className="truncate text-lg font-semibold">Fizzora Beverages</h3>
           <p className="text-sm text-ink-soft">Indore Food Festival</p>
         </div>
       </div>

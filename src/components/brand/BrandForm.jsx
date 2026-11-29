@@ -34,7 +34,7 @@ function BrandFormBody({ profile, onClose, onSaved }) {
         <div className="grid gap-4 sm:grid-cols-[120px_1fr]">
           <ImageField name="logo" label="Logo" current={profile?.logo} hint="Up to 5 MB" aspect="aspect-square max-sm:w-28" />
           <div className="space-y-4">
-            <Input label="Brand name" name="brandName" defaultValue={profile?.brandName} placeholder="Nimbu Beverages" required />
+            <Input label="Brand name" name="brandName" defaultValue={profile?.brandName} placeholder="Fizzora Beverages" required />
             {brandTypes ? (
               <Select label="Industry" name="brandType" defaultValue={profile?.brandType?._id || ""} hint={brandTypes.length ? undefined : "No industries yet. Please try again in a minute."} required>
                 <option value="" disabled>{brandTypes.length ? "Choose an industry" : "No industries yet"}</option>
