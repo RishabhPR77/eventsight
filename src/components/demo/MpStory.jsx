@@ -133,51 +133,55 @@ const CHAPTERS = [
   {
     title: "Madhya Pradesh is full of events",
     text: "College fests in Bhopal, food festivals in Indore, concerts in Jabalpur. Brands want to be there too, but organizers and sponsors rarely find each other.",
-    ms: 4800,
+    ms: 4200,
   },
   {
     title: "Priya is planning a food festival in Indore",
     text: "She expects 8,000 people on 18 January and needs ₹45,000 in sponsorship. She lists the event on SponsorWise in a few minutes.",
-    ms: 4800,
+    ms: 4000,
   },
   {
     title: "Fizzora, a drinks brand in Bhopal, wants big crowds",
     text: "Their team filters events by city and category. Indore Food Festival shows up straight away.",
-    ms: 4200,
+    ms: 3800,
   },
   {
     title: "Before spending a rupee, the AI checks the deal",
     text: "It estimates the turnout, how well the brand fits the crowd, the cost per person and the chance the deal works out.",
-    ms: 4800,
+    ms: 4200,
   },
   {
     title: "They negotiate in one place",
     text: "Fizzora offers ₹40,000 and asks for a stall near the stage. Priya counters at ₹45,000. Every offer and message stays on the same page.",
-    ms: 5600,
+    ms: 4600,
   },
   {
     title: "Deal agreed",
     text: "Fizzora accepts ₹45,000. The event is now sponsored, so other brands stop seeing it.",
-    ms: 3800,
+    ms: 3400,
   },
   {
     title: "Event day",
     text: "Thousands turn up in Indore, and Fizzora's stall near the main stage is busy all evening.",
-    ms: 4000,
+    ms: 3800,
   },
   {
     title: "Trust that carries forward",
     text: "Both sides confirm the sponsorship and rate each other. Good ratings make the next deal easier, for Priya, for Fizzora, and for events across all of MP.",
-    ms: 6000,
+    ms: 5000,
   },
 ];
 
 // Chapter 5: each offer travels along the map line as its chat message appears (ms into the chapter)
 const NEGOTIATION = [
-  { price: "₹40,000", at: 200, fromSponsor: true, message: "₹40,000, with a stall near the stage?" },
-  { price: "₹45,000", at: 1600, fromSponsor: false, message: "₹45,000 and the stall is yours." },
-  { price: "Deal ✓", at: 3000, fromSponsor: true, message: "Deal. Accepting ₹45,000." },
+  { price: "₹40,000", at: 150, fromSponsor: true, message: "₹40,000, with a stall near the stage?" },
+  { price: "₹45,000", at: 1350, fromSponsor: false, message: "₹45,000 and the stall is yours." },
+  { price: "Deal ✓", at: 2550, fromSponsor: true, message: "Deal. Accepting ₹45,000." },
 ];
+const BUBBLE_TRAVEL_MS = 1000;
+
+// Chapter 8: when the network lines across MP start drawing
+const NETWORK_START_MS = 900;
 
 const MARIGOLD = "#F2A31B";
 
@@ -218,18 +222,62 @@ function City({ city, highlight }) {
   );
 }
 
+// A ring that keeps spreading out from a place, like a ping
+function Ripple({ at, delay = 0, color = MARIGOLD }) {
+  return (
+    <circle
+      cx={at[0]}
+      cy={at[1]}
+      r={6}
+      fill="none"
+      stroke={color}
+      strokeWidth="1.5"
+      vectorEffect="non-scaling-stroke"
+      className="story-anim story-ripple"
+      style={{ animationDelay: `${delay}ms` }}
+    />
+  );
+}
+
+// Where the map keeps pinging in each chapter, so it never sits still
+function ripplesFor(chapter) {
+  const { indore, bhopal, gwalior, jabalpur, rewa, sagar, ujjain } = CITIES;
+  if (chapter === 0 || chapter === 7) {
+    return [indore, jabalpur, gwalior, bhopal, rewa, ujjain, sagar].map((city, i) => ({ at: city.at, delay: i * 340 }));
+  }
+  if (chapter === 1) return [{ at: indore.at, delay: 0 }, { at: indore.at, delay: 1200 }];
+  if (chapter === 2) return [{ at: bhopal.at, delay: 0 }, { at: bhopal.at, delay: 1200 }];
+  if (chapter === 6) return [0, 800, 1600].map((delay) => ({ at: indore.at, delay }));
+  return [];
+}
+
 function DealArc({ chapter }) {
   if (chapter < 2) return null;
+  const searching = chapter === 2 || chapter === 3;
   const agreed = chapter >= 5;
   return (
-    <path
-      d={DEAL_ARC.d}
-      fill="none"
-      stroke={agreed ? MARIGOLD : "rgba(255,255,255,0.7)"}
-      strokeWidth={agreed ? 3 : 2}
-      strokeLinecap="round"
-      className={cn("transition-all duration-500", chapter === 2 || chapter === 3 ? "story-anim story-march" : "")}
-    />
+    <g>
+      <path
+        d={DEAL_ARC.d}
+        fill="none"
+        stroke={agreed ? MARIGOLD : "rgba(255,255,255,0.55)"}
+        strokeWidth={agreed ? 3 : 2}
+        strokeLinecap="round"
+        className={cn("transition-all duration-500", searching && "story-anim story-march")}
+      />
+      {/* Once they're talking, something is always flowing between them */}
+      {chapter >= 4 ? (
+        <path
+          d={DEAL_ARC.d}
+          fill="none"
+          stroke={agreed ? "#FFF3D6" : "#FFFFFF"}
+          strokeOpacity="0.85"
+          strokeWidth={agreed ? 3 : 2}
+          strokeLinecap="round"
+          className="story-anim story-flow"
+        />
+      ) : null}
+    </g>
   );
 }
 
@@ -239,30 +287,41 @@ function Travellers({ chapter }) {
   if (chapter === 2) {
     return (
       <circle r="5" fill={MARIGOLD}>
-        <animateMotion dur="1.1s" repeatCount="indefinite" path={DEAL_ARC.d} />
+        <animateMotion dur="1.2s" repeatCount="indefinite" path={DEAL_ARC.d} />
       </circle>
     );
   }
+  if (chapter === 3) {
+    // The AI weighing up both sides: data flowing each way
+    return ["0;1", "1;0"].map((keyPoints, i) => (
+      <circle key={keyPoints} r="4" fill={i ? "#FFFFFF" : MARIGOLD}>
+        <animateMotion dur="1.4s" begin={`${i * 0.7}s`} repeatCount="indefinite" path={DEAL_ARC.d} keyPoints={keyPoints} keyTimes="0;1" calcMode="linear" />
+      </circle>
+    ));
+  }
   if (chapter !== 4) return null;
 
-  const bubbles = NEGOTIATION.map(({ price, at, fromSponsor }) => ({ label: price, begin: at / 1000, forward: fromSponsor }));
-  return bubbles.map(({ label, begin, forward }) => (
-    <g key={label} opacity="0">
-      <rect x={-34} y={-13} width={68} height={26} rx={13} fill="#FFFFFF" />
-      <text y={5} textAnchor="middle" fontSize="13" fontWeight="700" fill="#0F4C4F">{label}</text>
-      <set attributeName="opacity" to="1" begin={`${begin}s`} />
-      <animateMotion
-        dur="1.1s"
-        begin={`${begin}s`}
-        fill="freeze"
-        path={DEAL_ARC.d}
-        keyPoints={forward ? "0;1" : "1;0"}
-        keyTimes="0;1"
-        calcMode="linear"
-      />
-      <set attributeName="opacity" to="0" begin={`${begin + 1.3}s`} />
-    </g>
-  ));
+  return NEGOTIATION.map(({ price, at, fromSponsor }) => {
+    const begin = at / 1000;
+    return (
+      <g key={price} opacity="0">
+        <rect x={-34} y={-13} width={68} height={26} rx={13} fill="#FFFFFF" />
+        <text y={5} textAnchor="middle" fontSize="13" fontWeight="700" fill="#0F4C4F">{price}</text>
+        <set attributeName="opacity" to="1" begin={`${begin}s`} />
+        <animateMotion
+          dur={`${BUBBLE_TRAVEL_MS / 1000}s`}
+          begin={`${begin}s`}
+          fill="freeze"
+          path={DEAL_ARC.d}
+          keyPoints={fromSponsor ? "0;1" : "1;0"}
+          keyTimes="0;1"
+          keySplines="0.4 0 0.2 1"
+          calcMode="spline"
+        />
+        <set attributeName="opacity" to="0" begin={`${begin + BUBBLE_TRAVEL_MS / 1000 + 0.15}s`} />
+      </g>
+    );
+  });
 }
 
 function MpMap({ chapter, reducedMotion }) {
@@ -272,34 +331,53 @@ function MpMap({ chapter, reducedMotion }) {
         <path d={OUTLINE} pathLength="1" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.4)" strokeWidth="1.5" strokeLinejoin="round" className="story-anim story-draw" />
         <text x={14} y={VIEW_H - 12} fontSize="12" letterSpacing="2" fill="rgba(255,255,255,0.35)">MADHYA PRADESH</text>
 
-        {/* Events everywhere, then the rest of the state goes quiet while we follow one deal */}
-        {EVENT_SPOTS.map(([x, y], i) => (
-          <circle
-            key={i}
-            cx={x}
-            cy={y}
-            r={chapter === 0 ? 5 : 3}
-            fill={MARIGOLD}
-            opacity={chapter === 0 ? 0.95 : chapter === 7 ? 0.7 : 0.2}
-            className="story-anim story-dot transition-all duration-700"
-            style={{ animationDelay: `${200 + i * 70}ms` }}
-          />
+        {/* Events everywhere, twinkling. The rest of the state dims while we follow one deal */}
+        <g opacity={chapter === 0 ? 1 : chapter === 7 ? 0.75 : 0.25} className="transition-opacity duration-700">
+          {EVENT_SPOTS.map(([x, y], i) => {
+            const pop = 150 + i * 60;
+            return (
+              <circle
+                key={i}
+                cx={x}
+                cy={y}
+                r={chapter === 0 ? 5 : 3}
+                fill={MARIGOLD}
+                className="story-anim story-twinkle transition-all duration-700"
+                style={{ animationDelay: `${pop}ms, ${pop + 450 + (i % 5) * 320}ms` }}
+              />
+            );
+          })}
+        </g>
+
+        {ripplesFor(chapter).map((ripple, i) => (
+          <Ripple key={`${chapter}-${i}`} at={ripple.at} delay={ripple.delay} />
         ))}
 
         {chapter === 7
           ? NETWORK_ARCS.map((link, i) => (
-              <path
-                key={i}
-                d={link.d}
-                pathLength="1"
-                fill="none"
-                stroke={MARIGOLD}
-                strokeOpacity="0.75"
-                strokeWidth="2"
-                strokeLinecap="round"
-                className="story-anim story-draw-line"
-                style={{ animationDelay: `${1400 + i * 300}ms` }}
-              />
+              <g key={i}>
+                <path
+                  d={link.d}
+                  pathLength="1"
+                  fill="none"
+                  stroke={MARIGOLD}
+                  strokeOpacity="0.75"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  className="story-anim story-draw-line"
+                  style={{ animationDelay: `${NETWORK_START_MS + i * 250}ms` }}
+                />
+                {/* Then each new connection keeps buzzing */}
+                <path
+                  d={link.d}
+                  fill="none"
+                  stroke="#FFF3D6"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  className="story-anim story-flow story-flow-late"
+                  style={{ animationDelay: `${NETWORK_START_MS + i * 250 + 700}ms` }}
+                />
+              </g>
             ))
           : null}
 
@@ -307,7 +385,15 @@ function MpMap({ chapter, reducedMotion }) {
 
         {chapter === 6
           ? CROWD.map(([x, y], i) => (
-              <circle key={i} cx={x} cy={y} r={2.2} fill="#FFFFFF" opacity="0.9" className="story-anim story-dot" style={{ animationDelay: `${i * 18}ms` }} />
+              <circle
+                key={i}
+                cx={x}
+                cy={y}
+                r={2.2}
+                fill="#FFFFFF"
+                className="story-anim story-twinkle"
+                style={{ animationDelay: `${i * 14}ms, ${i * 14 + 450 + (i % 7) * 160}ms` }}
+              />
             ))
           : null}
 
@@ -318,6 +404,7 @@ function MpMap({ chapter, reducedMotion }) {
         {chapter >= 1 ? <NamePill at={CITIES.indore.at} label="Priya" below /> : null}
         {chapter >= 2 ? <NamePill at={CITIES.bhopal.at} label="Fizzora" /> : null}
 
+        {chapter === 5 ? <Ripple at={DEAL_ARC.mid} delay={400} /> : null}
         {chapter === 5 ? (
           <g className="story-dot">
             <circle cx={DEAL_ARC.mid[0]} cy={DEAL_ARC.mid[1]} r={17} fill={MARIGOLD} />
@@ -398,19 +485,35 @@ function OrganizerCard({ chapter }) {
   );
 }
 
+function GhostCard({ title, text }) {
+  return (
+    <Card className="!bg-white/10 !text-white !shadow-none">
+      <div className="flex items-center gap-2 text-sm font-semibold">
+        <span className="h-2.5 w-2.5 rounded-full bg-marigold" />{title}
+      </div>
+      <div className="mt-1 text-xs text-white/70">{text}</div>
+    </Card>
+  );
+}
+
 function SideCard({ chapter }) {
   switch (chapter) {
     case 0:
+      return <GhostCard title="Brands need crowds" text="Drinks, phones, banks, colleges: all looking for the right audience." />;
+    case 1:
       return (
-        <Card className="!bg-white/10 !text-white !shadow-none">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <span className="h-2.5 w-2.5 rounded-full bg-marigold" />Events across the state
+        <Card>
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-good">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="story-anim absolute inset-0 animate-ping rounded-full bg-good/60" />
+              <span className="relative h-2.5 w-2.5 rounded-full bg-good" />
+            </span>
+            Listing is live
           </div>
-          <div className="mt-1 text-xs text-white/70">Organizers need sponsors. Brands need crowds.</div>
+          <div className="mt-1.5 text-sm font-semibold">Visible to brands across MP</div>
+          <div className="mt-1 text-xs text-ink-soft">Brands can filter by city, category and date to find it.</div>
         </Card>
       );
-    case 1:
-      return null;
     case 2:
       return (
         <Card>
@@ -561,7 +664,8 @@ export default function MpStory() {
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-marigold">
             Chapter {chapter + 1} of {CHAPTERS.length}
           </p>
-          <div key={chapter} className="mt-3 min-h-[9.5rem] animate-rise sm:min-h-[8rem] lg:min-h-[12rem]">
+          {/* Tall enough for the longest chapter, so the page doesn't shift as the text changes */}
+          <div key={chapter} className="mt-3 min-h-[11.5rem] animate-rise sm:min-h-[9rem] lg:min-h-[12.5rem]">
             <h2 className="font-display text-2xl font-bold leading-tight text-white sm:text-3xl">{current.title}</h2>
             <p className="mt-3 text-[15px] leading-relaxed text-white/75 sm:text-base">{current.text}</p>
             {last ? (
@@ -624,13 +728,16 @@ export default function MpStory() {
           <div className="w-full">
             <MpMap chapter={chapter} reducedMotion={reducedMotion} />
 
-            <div className="mt-3 grid min-h-[9.5rem] items-start gap-2 sm:grid-cols-2 sm:gap-3">
-              {chapter >= 1 ? (
-                <div className="animate-rise">
+            {/* Two fixed-height slots, so nothing on the page shifts as chapters change */}
+            <div className="mt-3 grid auto-rows-[10.75rem] gap-2 sm:grid-cols-2 sm:gap-3">
+              <div key={chapter === 0 ? "intro" : "priya"} className="animate-rise [&>*]:h-full">
+                {chapter === 0 ? (
+                  <GhostCard title="Organizers need sponsors" text="Fests, festivals and concerts in every city, looking for brands to back them." />
+                ) : (
                   <OrganizerCard chapter={chapter} />
-                </div>
-              ) : null}
-              <div key={chapter} className="animate-rise sm:col-start-2">
+                )}
+              </div>
+              <div key={chapter} className="animate-rise [&>*]:h-full">
                 <SideCard chapter={chapter} />
               </div>
             </div>
