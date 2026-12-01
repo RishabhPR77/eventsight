@@ -240,7 +240,7 @@ router.get('/event/:eventId', async (req, res) => {
       return res.status(404).json({ error: "Event not found" });
     }
 
-    const convos = await Conversation.find({ eventId: req.params.eventId }).populate('sponsorId', 'username email').sort({ updatedAt: -1 });
+    const convos = await Conversation.find({ eventId: req.params.eventId }).populate('sponsorId', 'username').sort({ updatedAt: -1 });
     res.json(convos);
   } catch (err) {
     res.status(500).json({ error: "Failed to fetch conversations" });

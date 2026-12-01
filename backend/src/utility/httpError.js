@@ -6,6 +6,10 @@ const FILE_ERRORS = {
 
 // Turns any thrown error into the status and message that are safe to send
 const toHttpError = (err) => {
+    // Body parser errors quote the broken input back, so give a plain message instead
+    if (err.type === "entity.parse.failed") {
+        return { statusCode: 400, message: "Invalid request body" };
+    }
     if (err.code === 11000) {
         return { statusCode: 400, message: "Record already exists with this data." };
     }

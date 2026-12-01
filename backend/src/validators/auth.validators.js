@@ -7,10 +7,15 @@ const username = z.string({ error: "Username is required" }).trim().toLowerCase(
 const email = z.string({ error: "Email is required" }).trim().toLowerCase()
     .email("Enter a valid email");
 
+// bcrypt ignores everything after the first 72 bytes, so longer passwords would only
+// look stronger than they are
+const BCRYPT_MAX_BYTES = 72;
+
 // Only new passwords are checked for length, so older accounts can still log in
 const newPassword = z.string({ error: "Password is required" })
     .min(8, "Password must be at least 8 characters")
-    .max(128, "Password must be 128 characters or fewer");
+    .max(128, "Password must be 128 characters or fewer")
+    .refine((value) => Buffer.byteLength(value, "utf8") <= BCRYPT_MAX_BYTES, "Password must be 72 characters or fewer");
 
 const existingPassword = z.string({ error: "Password is required" })
     .min(1, "Password is required")
@@ -40,10 +45,23 @@ const changePasswordSchema = z.object({
     confirmPassword: existingPassword
 });
 
+// The current password is only needed when the email changes (checked in the controller)
 const updateProfileSchema = z.object({
     username: username.optional(),
     email: email.optional(),
-    emailAlerts: z.boolean().optional()
+    emailAlerts: z.boolean().optional(),
+    currentPassword: existingPassword.optional()
+});
+
+const deleteAccountSchema = z.object({ password: existingPassword });
+
+const adminLoginSchema = z.object({
+    username: z.string({ error: "Username is required" }).min(1, "Username is required").max(128),
+    password: z.string({ error: "Password is required" }).min(1, "Password is required").max(128)
+});
+
+const adminNameSchema = z.object({
+    name: z.string({ error: "Name is required" }).trim().min(1, "Name is required").max(60, "Name must be 60 characters or fewer")
 });
 
 module.exports = {
@@ -53,5 +71,8 @@ module.exports = {
     verifyOtpSchema,
     resetPasswordSchema,
     changePasswordSchema,
-    updateProfileSchema
+    updateProfileSchema,
+    deleteAccountSchema,
+    adminLoginSchema,
+    adminNameSchema
 };

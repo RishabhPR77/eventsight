@@ -98,6 +98,8 @@ function Attachment({ file, messageId, mine }) {
   const openPdf = async () => {
     const tab = window.open("", "_blank");
     try {
+      // Cut the link back to this tab before the file's site loads in it
+      tab.opener = null;
       tab.location = await getAttachmentLink(messageId);
     } catch (err) {
       tab?.close();

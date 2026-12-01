@@ -7,8 +7,15 @@ const otpSchema=new mongoose.Schema({
         required:true,
         index:true
     },
+    // Stored as a SHA-256 hash, never the code itself
     otp:{
         type:String,
+        required:true
+    },
+    // A code sent to verify an email can't be used to reset a password, or the other way round
+    purpose:{
+        type:String,
+        enum:["verify","reset"],
         required:true
     },
     expiresAt:{

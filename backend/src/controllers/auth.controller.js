@@ -1,6 +1,8 @@
 const crypto=require("crypto")
 const jwt=require("jsonwebtoken")
+const bcrypt=require("bcryptjs")
 const { User } = require("../models/user.model.js");
+const { hashSecret, matchesStoredHash } = require("../utility/secrets.js");
 const {ApiError}=require("../utility/ApiError.js")
 const {ApiResponse}=require("../utility/ApiResponse.js")
 const {asyncHandler}=require("../utility/AsyncHandler.js");
@@ -12,7 +14,12 @@ const { hasOpenDeals, removeUserData } = require("../utility/dealRules.js");
 
 const MAX_OTP_ATTEMPTS=5;
 const OTP_RESEND_COOLDOWN_MS=1000*60;
+const OTP_LIFETIME_MS=1000*60*5;
 const SESSION_COOKIE_MAX_AGE=1000*60*60*24*7;
+
+// Checked against when a username doesn't exist, so a login takes the same time
+// either way and can't be used to find out which usernames are registered
+const UNKNOWN_USER_HASH=bcrypt.hashSync("no-such-user-placeholder",10);
 
 // Limits email to one address, whichever IP the requests come from
 const assertOtpCooldown=async(userId)=>{
@@ -27,9 +34,24 @@ const generateOtp=()=>{
     return otp;
 }
 
+// Replaces any earlier code. Only the hash is stored; the code goes out by email.
+const issueOtp=async(userId,purpose)=>{
+    const otp=generateOtp();
+    await Otp.deleteMany({user:userId});
+    await Otp.create({
+        user:userId,
+        otp:hashSecret(otp),
+        purpose,
+        expiresAt:new Date(Date.now()+OTP_LIFETIME_MS)
+    })
+    return otp;
+}
+
+const findLiveOtp=(userId,purpose)=>Otp.findOne({user:userId,purpose,expiresAt:{$gt:new Date()}})
+
 // Wrong guesses burn the code, so a 6-digit OTP can't be brute forced
 const checkOtp=async(otpRecord,otp)=>{
-    if(otpRecord.otp===String(otp)){
+    if(matchesStoredHash(String(otp),otpRecord.otp)){
         return;
     }
     otpRecord.attempts+=1;
@@ -46,8 +68,8 @@ const generateRefreshAccessToken=async (userId)=>{
         const user=await User.findById(userId)
         const accessToken=await user.generateAccessToken()
         const refreshToken=await user.generateRefreshToken()
-    
-        user.refreshToken=refreshToken
+
+        user.refreshToken=hashSecret(refreshToken)
         await user.save({validateBeforeSave:false})
         return {accessToken,refreshToken};
     } catch (error) {
@@ -76,12 +98,7 @@ const registerSponsor=asyncHandler(async(req,res)=>{
 
     const createdUser=await User.findById(user._id).select("-refreshToken -password")
 
-    const otp=generateOtp();
-    await Otp.create({
-        user:user._id,
-        otp,
-        expiresAt:new Date(Date.now()+1000*60*5)
-    })
+    const otp=await issueOtp(user._id,"verify");
 
    try {
      await sendEmail(user.email,otpEmail(otp,"verify"))
@@ -116,12 +133,7 @@ const registerOrganizer=asyncHandler(async(req,res)=>{
 
     const createdUser=await User.findById(user._id).select("-password -refreshToken")
 
-    const otp=generateOtp();
-    await Otp.create({
-        user:user._id,
-        otp,
-        expiresAt:new Date(Date.now()+1000*60*5)
-    })
+    const otp=await issueOtp(user._id,"verify");
 
    try {
      await sendEmail(user.email,otpEmail(otp,"verify"))
@@ -154,7 +166,7 @@ const verifyOtp=asyncHandler(async(req,res)=>{
         throw new ApiError(400,"user already verified")
     }
 
-    const otpRecord=await Otp.findOne({user:user._id,expiresAt:{$gt:new Date()}})
+    const otpRecord=await findLiveOtp(user._id,"verify")
     if(!otpRecord){
         throw new ApiError(400,"OTP expired or not found")
     }
@@ -180,13 +192,11 @@ const login=asyncHandler(async(req,res)=>{
         throw new ApiError(400,"All fields are required to Login")
     }
     const checkUser=await User.findOne({username}).select("+password")
-    if(!checkUser){
-        throw new ApiError(401,"Invalid credentials")
-    }
 
-    const comparePassword=await checkUser.comparePassword(password)
-    if(!comparePassword){
-        throw new ApiError(400,"Invalid credentials")
+    // One answer, and the same amount of work, whether the username or the password is wrong
+    const passwordMatches=await bcrypt.compare(password,checkUser?.password || UNKNOWN_USER_HASH)
+    if(!checkUser || !passwordMatches){
+        throw new ApiError(401,"Invalid username or password")
     }
     if(checkUser.isVerified===false){
         throw new ApiError(400,"Please verify your email first")
@@ -238,7 +248,8 @@ const refreshAccessToken=asyncHandler(async(req,res)=>{
         throw new ApiError(401,"Invalid refresh Token")
     }
 
-    if(refreshToken!==user?.refreshToken){
+    // Only the latest token is valid (they rotate), and it's stored hashed
+    if(!matchesStoredHash(refreshToken,user.refreshToken)){
         throw new ApiError(401,"Refresh Token is Expired")
     }
 
@@ -326,16 +337,8 @@ const resendVerificationOtp=asyncHandler(async(req,res)=>{
     }
 
     await assertOtpCooldown(user._id);
-    await Otp.deleteMany({user:user._id});
 
-    const otp=generateOtp();
-
-    await Otp.create({
-        user:user._id,
-        otp,
-        expiresAt:new Date(Date.now()+1000*60*5),
-
-    })
+    const otp=await issueOtp(user._id,"verify");
 
     await sendEmail(user.email,otpEmail(otp,"verify"));
 
@@ -363,14 +366,7 @@ const forgetPassword=asyncHandler(async(req,res)=>{
 
     await assertOtpCooldown(user._id);
 
-    const otp=generateOtp();
-
-    await Otp.deleteMany({user:user._id})
-    await Otp.create({
-        user:user._id,
-        otp,
-        expiresAt:new Date(Date.now()+1000*60*5)
-    })
+    const otp=await issueOtp(user._id,"reset");
 
     try {
         await sendEmail(user.email,otpEmail(otp,"reset"))
@@ -400,7 +396,7 @@ const resetPassword=asyncHandler(async(req,res)=>{
         throw new ApiError(400,"OTP expired or not found")
     }
 
-    const otpRecords=await Otp.findOne({user:user._id,expiresAt:{$gt:new Date()}})
+    const otpRecords=await findLiveOtp(user._id,"reset")
     if(!otpRecords){
         throw new ApiError(400,"OTP expired or not found")
     }
@@ -422,8 +418,20 @@ const resetPassword=asyncHandler(async(req,res)=>{
     )
 })
 
+// Someone who only has a signed-in session (a shared or stolen laptop) can't take
+// over or wipe the account without also knowing the password
+const assertCurrentPassword=async(userId,password)=>{
+    if(!password){
+        throw new ApiError(400,"Enter your current password")
+    }
+    const user=await User.findById(userId).select("+password")
+    if(!user || !(await user.comparePassword(password))){
+        throw new ApiError(400,"Current password is wrong")
+    }
+}
+
 const deleteAccount=asyncHandler(async(req,res)=>{
-   
+    await assertCurrentPassword(req.user._id,req.body.password);
 
     if(await hasOpenDeals(req.user)){
         throw new ApiError(409,"Finish your accepted sponsorships before deleting your account")
@@ -448,7 +456,7 @@ const deleteAccount=asyncHandler(async(req,res)=>{
 });
 
 const updateProfile=asyncHandler(async(req,res)=>{
-    const {username,email,emailAlerts}=req.body;
+    const {username,email,emailAlerts,currentPassword}=req.body;
 
     const user=await User.findById(req.user._id);
     if(!user){
@@ -472,19 +480,16 @@ const updateProfile=asyncHandler(async(req,res)=>{
     const emailChanged=Boolean(newEmail) && newEmail!==user.email;
 
     if(emailChanged){
+        // Whoever controls the email can reset the password, so changing it needs the password
+        await assertCurrentPassword(user._id,currentPassword);
+
         const existingUser=await User.findOne({email:newEmail})
         if(existingUser && existingUser._id.toString()!==user._id.toString()){
             throw new ApiError(400,"Email alredy in use")
         }
 
         // Send the OTP first: a failed send must not leave the account unverifiable
-        const otp=generateOtp();
-        await Otp.deleteMany({user:user._id});
-        await Otp.create({
-            user:user._id,
-            otp,
-            expiresAt:new Date(Date.now()+1000*60*5)
-        })
+        const otp=await issueOtp(user._id,"verify");
 
         try {
             await sendEmail(newEmail,otpEmail(otp,"newEmail"))

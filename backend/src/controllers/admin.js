@@ -13,6 +13,8 @@ const { escapeRegex } = require("../utility/escapeRegex");
 const { cookieOptions } = require("../utility/cookieOptions");
 const { Sponsor } = require("../models/sponsers.model");
 const { rejectPendingApplications, removeUserData } = require("../utility/dealRules");
+const { secretsMatch } = require("../utility/secrets");
+const { ADMIN_TOKEN_AUDIENCE } = require("../middleware/admin.middleware");
 
 // ─── Admin Auth ───────────────────────────────────────────────────
 
@@ -26,14 +28,17 @@ const adminLogin = asyncHandler(async (req, res) => {
     const ADMIN_USER = process.env.ADMIN_USERNAME;
     const ADMIN_PASS = process.env.ADMIN_PASSWORD;
 
-    if (username !== ADMIN_USER || password !== ADMIN_PASS) {
+    // Both checked every time, in constant time, so timing reveals nothing about either
+    const usernameMatches = secretsMatch(username, ADMIN_USER);
+    const passwordMatches = secretsMatch(password, ADMIN_PASS);
+    if (!usernameMatches || !passwordMatches) {
         throw new ApiError(401, "Invalid admin credentials");
     }
 
     const token = jwt.sign(
         { role: "admin", username: ADMIN_USER },
         process.env.ACCESS_TOKEN_SECRET,
-        { expiresIn: "24h" }
+        { expiresIn: "24h", audience: ADMIN_TOKEN_AUDIENCE }
     );
 
     res.cookie("adminToken", token, { ...cookieOptions(), maxAge: 24 * 60 * 60 * 1000 });

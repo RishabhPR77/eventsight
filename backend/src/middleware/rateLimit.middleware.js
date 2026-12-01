@@ -28,4 +28,19 @@ const predictionLimiter = limiter(10, 20, "Prediction limit reached. Please try 
     skip: (req) => req.query.savedOnly === "1"
 });
 
-module.exports = { authLimiter, emailLimiter, emailChangeLimiter, predictionLimiter };
+const TOO_FAST = "Too many requests. Please slow down and try again in a few minutes.";
+const READ_METHODS = ["GET", "HEAD", "OPTIONS"];
+
+// A ceiling for everything, far above what a person clicking around needs
+const apiLimiter = limiter(15, 1000, TOO_FAST);
+
+// Actions that change data: offers, counters and confirmations also send emails,
+// so this protects the daily email quota and the database
+const writeLimiter = limiter(15, 300, TOO_FAST, {
+    skip: (req) => READ_METHODS.includes(req.method)
+});
+
+// Every upload is stored on Cloudinary, which has a free-plan storage limit
+const uploadLimiter = limiter(60, 40, "Too many uploads. Please try again in an hour.");
+
+module.exports = { authLimiter, emailLimiter, emailChangeLimiter, predictionLimiter, apiLimiter, writeLimiter, uploadLimiter };

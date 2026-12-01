@@ -26,6 +26,9 @@ function ProfileSection() {
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
+  const [email, setEmail] = useState(user?.email || "");
+  // Changing the email needs the password, because the email can reset the password
+  const emailChanging = email.trim().toLowerCase() !== (user?.email || "");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -34,7 +37,8 @@ function ProfileSection() {
     try {
       const res = await updateProfile({
         username: String(form.get("username") || "").trim() || undefined,
-        email: String(form.get("email") || "").trim() || undefined,
+        email: email.trim() || undefined,
+        currentPassword: emailChanging ? String(form.get("currentPassword") || "") : undefined,
       });
       setUser(res.data.user);
       if (res.data.emailChanged) {
@@ -53,7 +57,16 @@ function ProfileSection() {
     <Section title="Profile" description="Changing your email means verifying the new address.">
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input label="Username" name="username" autoComplete="username" minLength={3} maxLength={30} defaultValue={user?.username} required />
-        <Input label="Email" name="email" type="email" autoComplete="email" defaultValue={user?.email} required />
+        <Input label="Email" name="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        {emailChanging ? (
+          <PasswordInput
+            label="Current password"
+            name="currentPassword"
+            autoComplete="current-password"
+            hint="Needed to change your email."
+            required
+          />
+        ) : null}
         <Button type="submit" loading={saving}>Save changes</Button>
       </form>
     </Section>
@@ -121,7 +134,7 @@ function PasswordSection() {
       <form onSubmit={handleSubmit} className="space-y-4">
         <PasswordInput label="Current password" name="oldPassword" autoComplete="current-password" required />
         <div className="grid gap-4 sm:grid-cols-2">
-          <PasswordInput label="New password" name="newPassword" autoComplete="new-password" minLength={8} hint="At least 8 characters." required />
+          <PasswordInput label="New password" name="newPassword" autoComplete="new-password" minLength={8} maxLength={72} hint="8 to 72 characters." required />
           <PasswordInput label="Confirm new password" name="confirmPassword" autoComplete="new-password" required />
         </div>
         {error ? <p role="alert" className="rounded-xl bg-bad-soft px-3.5 py-2.5 text-sm text-bad">{error}</p> : null}
@@ -135,6 +148,7 @@ function DeleteSection() {
   const { setUser } = useAuth();
   const navigate = useNavigate();
   const [typed, setTyped] = useState("");
+  const [password, setPassword] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
 
@@ -142,7 +156,7 @@ function DeleteSection() {
     setDeleting(true);
     setError("");
     try {
-      await deleteAccount();
+      await deleteAccount(password);
       setUser(null);
       navigate("/");
     } catch (err) {
@@ -155,8 +169,9 @@ function DeleteSection() {
     <Section danger title="Delete account" description="This can't be undone. Finish any accepted sponsorships first.">
       <div className="space-y-3">
         <Input label="Type DELETE to confirm" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+        <PasswordInput label="Your password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         {error ? <p role="alert" className="rounded-xl bg-bad-soft px-3.5 py-2.5 text-sm text-bad">{error}</p> : null}
-        <Button variant="danger" disabled={typed !== "DELETE"} loading={deleting} onClick={handleDelete}>Delete my account</Button>
+        <Button variant="danger" disabled={typed !== "DELETE" || !password} loading={deleting} onClick={handleDelete}>Delete my account</Button>
       </div>
     </Section>
   );

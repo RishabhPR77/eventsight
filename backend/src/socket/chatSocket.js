@@ -1,8 +1,7 @@
 // backend/socket/chatSocket.js
-const jwt = require('jsonwebtoken');
 const cookie = require('cookie');
 const {Conversation} = require('../models/conversation.model');
-const {User} = require('../models/user.model');
+const {findSignedInUser} = require('../middleware/auth.middleware');
 const {isParticipant} = require('../utility/chatAccess');
 const {postMessage} = require('../utility/chatService');
 const {setIo} = require('../utility/notifier');
@@ -20,8 +19,8 @@ module.exports = (io) => {
       const { accessToken } = cookie.parse(socket.handshake.headers.cookie || '');
       if (!accessToken) return next(new Error('Unauthorized'));
 
-      const decoded = jwt.verify(accessToken, process.env.ACCESS_TOKEN_SECRET);
-      const user = await User.findById(decoded._id).select('_id role');
+      // Same check as the API, so a signed-out session can't keep chatting
+      const user = await findSignedInUser(accessToken);
       if (!user) return next(new Error('Unauthorized'));
 
       socket.user = user;

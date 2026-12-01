@@ -224,8 +224,8 @@ export async function resendOtp(payload) {
   return data;
 }
 
-export async function deleteAccount() {
-  const { data } = await backend.delete("auth/delete-account");
+export async function deleteAccount(password) {
+  const { data } = await backend.delete("auth/delete-account", { data: { password } });
   return data;
 }
 

@@ -49,7 +49,7 @@ export default function ResetPasswordPage() {
           <span className="mb-1.5 block text-sm font-semibold">Code</span>
           <OtpInput value={otp} onChange={setOtp} />
         </div>
-        <PasswordInput label="New password" name="newPassword" autoComplete="new-password" minLength={8} hint="At least 8 characters." required />
+        <PasswordInput label="New password" name="newPassword" autoComplete="new-password" minLength={8} maxLength={72} hint="8 to 72 characters." required />
         <PasswordInput label="Confirm new password" name="confirmPassword" autoComplete="new-password" required />
         {error ? <p role="alert" className="rounded-xl bg-bad-soft px-3.5 py-2.5 text-sm text-bad">{error}</p> : null}
         <Button type="submit" size="lg" className="w-full" disabled={otp.length !== 6} loading={submitting}>Change password</Button>

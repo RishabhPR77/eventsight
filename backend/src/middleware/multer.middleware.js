@@ -3,6 +3,7 @@ const fs=require("fs")
 const path=require("path")
 const multer=require("multer")
 const { ApiError }=require("../utility/ApiError")
+const { uploadLimiter }=require("./rateLimit.middleware")
 
 const TEMP_DIR=path.join(__dirname,"../../public/temp")
 fs.mkdirSync(TEMP_DIR,{recursive:true})
@@ -88,7 +89,10 @@ const checkFile=(isAllowed,message)=>(req,res,next)=>{
 const checkImage=checkFile(hasImageSignature,"Only JPG, PNG and WebP images are allowed")
 const checkAttachment=checkFile((bytes)=>hasImageSignature(bytes)||hasPdfSignature(bytes),"You can attach images and PDFs")
 
-const uploadImage=(fieldName)=>[upload.single(fieldName),checkImage]
-const uploadAttachment=(fieldName)=>[attachmentUpload.single(fieldName),checkAttachment]
+// Only requests that actually carry a file count towards the upload limit
+const limitUploads=(req,res,next)=>req.is("multipart/form-data") ? uploadLimiter(req,res,next) : next()
+
+const uploadImage=(fieldName)=>[limitUploads,upload.single(fieldName),checkImage]
+const uploadAttachment=(fieldName)=>[limitUploads,attachmentUpload.single(fieldName),checkAttachment]
 
 module.exports={uploadImage,uploadAttachment}

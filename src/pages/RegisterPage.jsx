@@ -68,7 +68,7 @@ export default function RegisterPage() {
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input label="Username" name="username" autoComplete="username" minLength={3} maxLength={30} autoFocus required />
         <Input label="Email" name="email" type="email" autoComplete="email" hint="We'll send a code to verify it." required />
-        <PasswordInput label="Password" name="password" autoComplete="new-password" minLength={8} hint="At least 8 characters." required />
+        <PasswordInput label="Password" name="password" autoComplete="new-password" minLength={8} maxLength={72} hint="8 to 72 characters." required />
         {error ? <p role="alert" className="rounded-xl bg-bad-soft px-3.5 py-2.5 text-sm text-bad">{error}</p> : null}
         <Button type="submit" size="lg" className="w-full" loading={submitting}>Create account</Button>
         <p className="text-center text-sm text-ink-faint">
