@@ -128,3 +128,6 @@ dist
 
 .svelte-kit
 
+
+# Uploads waiting to go to Cloudinary (the folder is created at start-up)
+public/temp/
