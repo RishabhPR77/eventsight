@@ -8,7 +8,7 @@ import { PageSpinner } from "@/components/ui/Primitives";
 import { useAuth } from "@/context/AuthContext";
 import { useServerStatus } from "@/hooks/useServerStatus";
 import { wasSignedIn } from "@/lib/session";
-import { wakeServer } from "@/lib/wake";
+import { wakeAi, wakeServer } from "@/lib/wake";
 
 const LandingPage = lazy(() => import("./pages/LandingPage"));
 const RoleLandingPage = lazy(() => import("./pages/RoleLandingPage"));
@@ -78,9 +78,12 @@ function PublicOnly() {
 
 export default function App() {
   // Start waking the server the moment anyone opens the site, so it's usually
-  // up by the time they click "Sign in" or "Get started"
+  // up by the time they click "Sign in" or "Get started". The AI is reached
+  // through the server, so it starts waking as soon as the server answers.
   useEffect(() => {
-    wakeServer();
+    wakeServer().then((awake) => {
+      if (awake) wakeAi();
+    });
   }, []);
 
   return (
